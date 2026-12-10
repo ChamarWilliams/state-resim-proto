@@ -1,4 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-python3 tests/verify_repo.py
+PYTHON="$(command -v python3 || command -v python || true)"
+if [ -z "$PYTHON" ]; then
+	echo "test.sh: python3 not found" >&2
+	exit 1
+fi
+"$PYTHON" tests/verify_repo.py

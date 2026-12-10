@@ -102,6 +102,8 @@ function RobloxMock.Install()
 		Players = {
 			LocalPlayer = nil,
 			GetPlayers = function() return {} end,
+			PlayerAdded = makeSignal(),
+			PlayerRemoving = makeSignal(),
 		},
 		RunService = {
 			IsClient = function() return false end,

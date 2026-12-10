@@ -123,16 +123,36 @@ def check_metadata_contracts() -> list[str]:
     return errors
 
 
+LUAU_RUNNERS = {
+    "lune": ["run", "tests/run_tests.luau"],
+    "luau": ["tests/run_tests.luau"],
+}
+
+
+def find_luau_runtime() -> tuple[str, str] | None:
+    search_path = os.pathsep.join([str(ROOT / "tools"), os.environ.get("PATH", "")])
+    for name in LUAU_RUNNERS:
+        exe = shutil.which(name, path=search_path)
+        if not exe:
+            continue
+        if name == "lune":
+            # A rokit/aftman shim can sit on PATH with no lune pinned behind it
+            probe = subprocess.run([exe, "--version"], cwd=ROOT, capture_output=True, text=True)
+            if probe.returncode != 0:
+                continue
+        return name, exe
+    return None
+
+
 def run_optional_luau_runtime() -> tuple[bool, str]:
-    lune = shutil.which("lune")
-    if lune:
-        proc = subprocess.run([lune, "run", "tests/run_tests.luau"], cwd=ROOT, capture_output=True, text=True)
-        return proc.returncode == 0, f"lune: {proc.stdout}\n{proc.stderr}".strip()
-    luau = shutil.which("luau")
-    if luau:
-        proc = subprocess.run([luau, "tests/run_tests.luau"], cwd=ROOT, capture_output=True, text=True)
-        return proc.returncode == 0, f"luau: {proc.stdout}\n{proc.stderr}".strip()
-    return True, "Skipped Luau runtime execution (neither `lune` nor `luau` installed on PATH)"
+    runtime = find_luau_runtime()
+    if runtime is None:
+        return True, "Skipped (no working `lune` or `luau` in tools/ or on PATH; Lua 5.4 can't parse Luau)"
+    name, exe = runtime
+    proc = subprocess.run(
+        [exe, *LUAU_RUNNERS[name]], cwd=ROOT, capture_output=True, text=True, timeout=300
+    )
+    return proc.returncode == 0, f"{name}: {proc.stdout}\n{proc.stderr}".strip()
 
 
 def main() -> int:
